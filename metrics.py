@@ -2,7 +2,7 @@
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
-from .dtw import cost_matrices as dtw_cost_matrices
+from .dtw import cost_matrix as dtw_cost_matrices
 from .twed import cost_matrix as twed_cost_matrix
 
 
