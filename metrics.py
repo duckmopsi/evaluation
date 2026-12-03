@@ -2,7 +2,7 @@
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
-from .dtw import cost_matrix as dtw_cost_matrices
+from .dtw import cost_matrix as dtw_cost_matrix
 from .twed import cost_matrix as twed_cost_matrix
 
 
@@ -41,10 +41,12 @@ class WD:
         self.w_d_normalized = None
 
     def fit(self):
-        raw, normalized = dtw_cost_matrices(
+        raw, lengths_a, lengths_b = dtw_cost_matrix(
             self.gestures1,
             self.gestures2,
         )
+
+        normalized = raw / (0.5 * (lengths_a[:, None] + lengths_b[None, :]))
 
         self.w_d = _optimal_transport(raw)
         self.w_d_normalized = _optimal_transport(normalized)
