@@ -43,6 +43,8 @@ class NNAD:
             self.fit_diversity()
         else:
             self.fit_novelty()
+            
+        return self.nnad
 
     def get_data(self):
         return self.nnad
@@ -50,13 +52,24 @@ class NNAD:
 
 class KLD():
     def __init__(self, real, fake):
-        self.real = real
-        self.fake = fake
-        self.min_val = np.min(self.real)
-        self.max_val = np.max(self.real)
+        self.real = np.asarray(real, dtype=float).reshape(-1)
+        self.fake = np.asarray(fake, dtype=float).reshape(-1)
+        if len(self.real) == 0 or len(self.fake) == 0:
+            raise ValueError("Both distributions must contain samples.")
         
-        self.num_bins = int(np.ceil(2*len(self.real)**(1/3)))
-        self.bin_edges = np.linspace(self.min_val, self.max_val, self.num_bins+1)
+        if not np.isfinite(self.real).all() or not np.isfinite(self.fake).all():
+            raise ValueError("KLD requires finite feature values.")
+        
+        self.min_val = float(np.min(self.real))
+        self.max_val = float(np.max(self.real))
+        
+        self.num_bins = max(2, int(np.ceil(2*len(self.real)**(1/3))))
+
+        if self.min_val == self.max_val:
+            pad = max(abs(self.min_val) * 0.01, 1e-6)
+            self.bin_edges = np.linspace(self.min_val - pad, self.max_val + pad, self.num_bins + 1)
+        else:
+            self.bin_edges = np.linspace(self.min_val, self.max_val, self.num_bins + 1)
         
         self.real_hist = None
         self.fake_hist = None
@@ -74,7 +87,7 @@ class KLD():
         
         real_hist = np.where(real_hist == 0, 1e-10, real_hist)
         fake_hist = np.where(fake_hist == 0, 1e-10, fake_hist)
-        self.kld_value = entropy(real_hist, fake_hist)
+        self.kld_value = float(entropy(real_hist, fake_hist))
         
         self.real_hist = real_hist
         self.fake_hist = fake_hist

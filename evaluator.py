@@ -2,7 +2,9 @@
 import numpy as np
 
 from .metrics import TWED_WD, WD
-
+from .distribution import NNAD
+from .classification.experiments import ClassificationRunner
+from .classification.metrics import aggregate_metrics
 
 class GestureEvaluator:
 
@@ -20,6 +22,9 @@ class GestureEvaluator:
             "twed_wd": self._twed_wd,
             "wd": self._wd,
         }
+
+        self.register_metric("nnad_novelty", lambda real, synthetic: NNAD(synthetic, real).fit())
+        self.register_metric("nnad_diversity", lambda real, synthetic: NNAD(synthetic).fit())
 
     @staticmethod
     def _group(dataset):
@@ -63,16 +68,24 @@ class GestureEvaluator:
         """Register an additional evaluation metric."""
         self.metrics[name] = function
 
-    def evaluate(
-        self,
-        metric,
-        *,
-        samples_per_class=None,
-        seed=42,
-        mode="raise",
-        max_invalid_fraction=0.05,
-        **kwargs,
-    ):
+    def evaluate(self, metric, *, samples_per_class=None, seed=0, seeds=[0], mode="raise", max_invalid_fraction=0.05, **kwargs):
+        if metric == "classification":
+            if samples_per_class is not None:
+                raise ValueError("samples_per_class is not supported for classification.")
+
+            run_seeds = [seed] if seeds is None else list(seeds)
+
+            if not run_seeds:
+                raise ValueError("At least one seed required.")
+
+            results = []
+
+            for run_seed in run_seeds:
+                result = self.evaluate_classification(seed=run_seed, **kwargs)
+                results.append(result['metrics'])
+
+            return {"experiment": result['experiment'], "backbone": result['backbone'], "seeds": run_seeds, "per_seed": dict(zip(run_seeds, results)), "metrics": aggregate_metrics(results)}
+        
         if metric not in self.metrics:
             raise ValueError(f"Unknown metric: {metric}")
 
@@ -171,6 +184,9 @@ class GestureEvaluator:
             if metric == "wd":
                 entry["normalized"] = normalized
 
+            if metric in ("nnad_novelty", "nnad_diversity"):
+                entry["normalized"] = value
+
             if not all(np.isfinite(v) for v in entry.values()):
                 raise ValueError(f"Invalid metric value for class {label}.")
 
@@ -184,7 +200,7 @@ class GestureEvaluator:
             "samples_per_class": n,
         }
 
-        if metric in ("twed_wd", "wd"):
+        if metric in ("twed_wd", "wd", "nnad_novelty", "nnad_diversity"):
             summary["mean_normalized"] = float(
                 np.mean([
                     r["normalized"] for r in results.values()
@@ -195,6 +211,23 @@ class GestureEvaluator:
             summary["temporal_validity"] = temporal_report
 
         return summary
+
+    def evaluate_classification(self, *, real_splits, synthetic_splits, experiment="tstr", backbone="torch", input_mode="trajectories", sample_unit="gesture", model_kwargs=None, seed=42, ratio=None):
+        if experiment not in ("trtr", "trts", "tstr", "dau"):
+            raise ValueError(f"Unknown experiment: {experiment}")
+
+        runner = ClassificationRunner(real=real_splits, synth=synthetic_splits, backbone=backbone, input_mode=input_mode, sample_unit=sample_unit, model_kwargs=model_kwargs)
+
+        if experiment == "dau":
+            if ratio is None:
+                raise ValueError("DAU requires a ratio.")
+
+            metrics = runner.dau(ratio=ratio, seed=seed)
+
+        else:
+            metrics = getattr(runner, experiment)(seed=seed)
+
+        return {"experiment": experiment, "backbone": backbone, "metrics": metrics}
 
     @staticmethod
     def _valid_timestamps(gesture):
