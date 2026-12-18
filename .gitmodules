@@ -1,0 +1,3 @@
+[submodule "dataset_loader"]
+	path = dataset_loader
+	url = https://github.com/duckmopsi/dataset_loader.git
