@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from ..dataset_loader.dataset import Dataset
+from dataset_loader.dataset import Dataset
 from .runners.torch import TorchModel
 from .runners.sklearn import SklearnModel
 from .data import augment_training_data
@@ -57,6 +57,6 @@ class ClassificationRunner():
         return self._run(self.real_datasplits.train, self.real_datasplits.valid, self.synth_datasplits.test, seed=seed, input_mode=self.input_mode)
 
     def dau(self, ratio, seed=0):
-        train = augment_training_data(self.real_datasplits.train, self.synth_datasplits.train, ratio=ratio, seed=seed)
+        train = augment_training_data(self.real_datasplits.train, self.synth_datasplits.train, ratio=ratio, seed=seed, class_index=self.model_kwargs.get("class_index", 0))
 
         return self._run(train, self.real_datasplits.valid, self.real_datasplits.test, seed=seed, input_mode=self.input_mode)

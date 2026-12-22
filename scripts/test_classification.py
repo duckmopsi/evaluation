@@ -1,7 +1,7 @@
 import numpy as np
 
-from ..dataset_loader import Dataset
-from evaluation.evaluator import GestureEvaluator
+from dataset_loader.dataset import Dataset
+from evaluator import GestureEvaluator
 
 
 def make_dataset(seed, samples_per_class=40):
@@ -60,7 +60,7 @@ config = {
         "num_layers": 2,
         "receptive_field": 3,
         "hidden_size": 16,
-        "epochs": 3,
+        "epochs": 30,
         "batch_size": 16,
         "patience": 2,
     },
@@ -96,3 +96,15 @@ for result in (trtr, tstr):
     assert accuracy["std"] >= 0
 
 print("Classification smoke test passed.")
+
+physical = evaluator.evaluate(metric="physical")
+
+print(physical.keys())
+
+for label, result in physical.items():
+    assert "gesture_features" in result
+    assert "stroke_features" in result
+    assert "l" in result["gesture_features"]
+    assert "kld" in result["gesture_features"]["l"]
+
+print("Physical properties test passed.")

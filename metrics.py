@@ -2,8 +2,8 @@
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
-from .dtw import cost_matrix as dtw_cost_matrix
-from .twed import cost_matrix as twed_cost_matrix
+from dtw import cost_matrix as dtw_cost_matrix
+from twed import cost_matrix as twed_cost_matrix
 
 
 def _optimal_transport(costs):

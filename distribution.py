@@ -1,7 +1,7 @@
 import numpy as np
 from scipy.stats import entropy
 
-from .dtw import cost_matrix
+from dtw import cost_matrix
 
 
 def _normalized_dtw_matrix(gestures_a, gestures_b):
@@ -79,14 +79,16 @@ class KLD():
         real_bin_idx = np.clip(np.digitize(self.real, bins=self.bin_edges, right=True) - 1, 0, self.num_bins - 1)
         fake_bin_idx = np.clip(np.digitize(self.fake, bins=self.bin_edges, right=True) - 1, 0, self.num_bins - 1)
         
-        real_hist = np.bincount(real_bin_idx, minlength=self.num_bins)
-        fake_hist = np.bincount(fake_bin_idx, minlength=self.num_bins)
+        real_hist = np.bincount(real_bin_idx, minlength=self.num_bins).astype(float)
+        fake_hist = np.bincount(fake_bin_idx, minlength=self.num_bins).astype(float)
+
+        epsilon = 1e-10
+        real_hist += epsilon
+        fake_hist += epsilon
+
+        real_hist /= real_hist.sum()
+        fake_hist /= fake_hist.sum()
         
-        real_hist = real_hist / real_hist.sum()
-        fake_hist = fake_hist / fake_hist.sum()
-        
-        real_hist = np.where(real_hist == 0, 1e-10, real_hist)
-        fake_hist = np.where(fake_hist == 0, 1e-10, fake_hist)
         self.kld_value = float(entropy(real_hist, fake_hist))
         
         self.real_hist = real_hist
@@ -95,4 +97,3 @@ class KLD():
     
     def get_kld(self):
         return self.kld_value
-

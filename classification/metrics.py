@@ -81,6 +81,7 @@ def compute_metrics(y_true, y_pred_labels, y_pred_probs=None, *, classes=None):
 
     if y_pred_probs is not None:
         probs = np.asarray(y_pred_probs, dtype=float)
+        probs /= probs.sum(axis=1, keepdims=True)
 
         # Binary classifiers may return P(class 1) only.
         if len(classes) == 2 and (

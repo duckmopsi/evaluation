@@ -1,0 +1,139 @@
+{
+    "real": {
+        "path": "data/real.json",
+        "loader_kwargs": {
+            "timestamp_cleanup": "duplicates_only",
+            "min_strokes": 1,
+            "max_strokes": 1
+        },
+        "filters": {
+            "class_filters": {},
+            "timestamp_conflict_strategy": "mean",
+            "min_size": 5,
+            "max_size": null,
+            "max_time": 3.82
+        }
+    },
+
+    "synthetic": {
+        "path": "data/synthetic.json",
+        "loader_kwargs": {
+            "timestamp_cleanup": null
+        }
+    },
+
+    "output_path": "results/evaluation.json",
+
+    "real_class_index": 2,
+    "synthetic_class_index": 0,
+
+    "real_split": {
+        "ratios": [0.8, 0.1, 0.1],
+        "seed": 0,
+        "mode": "participant_independent",
+        "participant_index": 4
+    },
+
+    "synthetic_split": {
+        "ratios": [0.8, 0.1, 0.1],
+        "seed": 0,
+        "mode": "participant_dependent"
+    },
+
+    "metrics": {
+        "wd": {
+            "enabled": true,
+            "real_reference": "test",
+            "preprocessing": {},
+            "kwargs": {
+                "samples_per_class": 100,
+                "seed": 0
+            }
+        },
+
+        "twed_wd": {
+            "enabled": true,
+            "real_reference": "test",
+            "preprocessing": {},
+            "kwargs": {
+                "samples_per_class": 100,
+                "seed": 0,
+                "nu": 0.001,
+                "lmbda": 1.0,
+                "mode": "raise"
+            }
+        },
+
+        "nnad_novelty": {
+            "enabled": true,
+            "real_reference": "train",
+            "preprocessing": {},
+            "kwargs": {
+                "samples_per_class": 100,
+                "seed": 0
+            }
+        },
+
+        "nnad_diversity": {
+            "enabled": true,
+            "real_reference": "all",
+            "preprocessing": {},
+            "kwargs": {
+                "samples_per_class": 100,
+                "seed": 0
+            }
+        },
+
+        "physical": {
+            "enabled": true,
+            "real_reference": "test",
+            "preprocessing": {},
+            "kwargs": {}
+        },
+
+        "coherence": {
+            "enabled": true,
+            "preprocessing": {
+                "pos_bounds": [0.0, 1.0, -1.0, 1.0],
+                "mode": "interpolate",
+                "dt": 0.02
+            },
+            "kwargs": {
+                "seeds": [0, 1, 2, 3, 4],
+                "model_kwargs": {
+                    "input_length": 16,
+                    "output_length": 8,
+                    "epochs": 20,
+                    "batch_size": 64,
+                    "learning_rate": 0.001
+                }
+            }
+        },
+
+        "classification": {
+            "enabled": true,
+            "preprocessing": {
+                "pos_bounds": [0.0, 1.0, -1.0, 1.0],
+                "mode": "resample",
+                "num_points": 64
+            },
+            "experiments": ["trtr", "trts", "tstr", "dau"],
+            "dau_ratios": [0.25, 0.5, 0.75, 1.0],
+            "kwargs": {
+                "backbone": "torch",
+                "input_mode": "trajectories",
+                "sample_unit": "gesture",
+                "seeds": [0, 1, 2, 3, 4],
+                "model_kwargs": {
+                    "num_layers": 3,
+                    "receptive_field": 3,
+                    "hidden_size": 64,
+                    "epochs": 30,
+                    "batch_size": 64,
+                    "learning_rate": 0.001,
+                    "patience": 10
+                }
+            }
+        }
+    }
+}

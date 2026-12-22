@@ -1,6 +1,6 @@
 import numpy as np
 
-from ...dataset_loader import Dataset
+from dataset_loader.dataset import Dataset
 from dataclasses import dataclass
 _STROKE_KEYS = ("S_x", "S_y", "E_x", "E_y", "mrl", *(f"{name}_{stat}" for name in ("v_x", "v_y", "a_x", "a_y", "alpha_x", "alpha_y") for stat in ("mean", "std", "min", "25", "median", "75", "max")))
 

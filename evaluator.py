@@ -1,16 +1,21 @@
 
 import numpy as np
 
-from .metrics import TWED_WD, WD
-from .distribution import NNAD
-from .classification.experiments import ClassificationRunner
-from .classification.metrics import aggregate_metrics
+from metrics import TWED_WD, WD
+from distribution import NNAD
+from classification.experiments import (ClassificationRunner, DataSplits)
+from classification.metrics import aggregate_metrics
+from physical import PhysEig
+from coherence import Coherence
 
 class GestureEvaluator:
 
-    def __init__(self, real_dataset, synthetic_dataset):
-        self.real = self._group(real_dataset)
-        self.synthetic = self._group(synthetic_dataset)
+    def __init__(self, real_dataset, synthetic_dataset, class_index=0):
+        self.class_index = class_index
+        self.real = self._group(real_dataset, class_index)
+        self.synthetic = self._group(synthetic_dataset, class_index)
+        self.real_dataset = real_dataset
+        self.synthetic_dataset = synthetic_dataset
 
         if self.real.keys() != self.synthetic.keys():
             raise ValueError(
@@ -27,10 +32,10 @@ class GestureEvaluator:
         self.register_metric("nnad_diversity", lambda real, synthetic: NNAD(synthetic).fit())
 
     @staticmethod
-    def _group(dataset):
+    def _group(dataset, class_index):
         """Group gestures by class."""
         gestures = dataset.get_gestures()
-        labels = dataset.get_labels() if hasattr(dataset, "get_labels") else dataset.get_class(0)
+        labels = dataset.get_class(class_index)
 
         if len(gestures) != len(labels):
             raise ValueError("Gestures and labels must match.")
@@ -68,7 +73,18 @@ class GestureEvaluator:
         """Register an additional evaluation metric."""
         self.metrics[name] = function
 
-    def evaluate(self, metric, *, samples_per_class=None, seed=0, seeds=[0], mode="raise", max_invalid_fraction=0.05, **kwargs):
+    def evaluate(self, metric, *, samples_per_class=None, seed=0, seeds=None, mode="raise", max_invalid_fraction=0.05, **kwargs):
+        if metric == "physical":
+            results = {}
+
+            for label in sorted(self.real):
+                real_subset = self.real_dataset.filter_by_class(0, label)
+                synth_subset = self.synthetic_dataset.filter_by_class(0, label)
+
+                results[label] = PhysEig.compare(real_subset, synth_subset)
+
+            return results
+        
         if metric == "classification":
             if samples_per_class is not None:
                 raise ValueError("samples_per_class is not supported for classification.")
@@ -85,6 +101,29 @@ class GestureEvaluator:
                 results.append(result['metrics'])
 
             return {"experiment": result['experiment'], "backbone": result['backbone'], "seeds": run_seeds, "per_seed": dict(zip(run_seeds, results)), "metrics": aggregate_metrics(results)}
+
+        if metric == "coherence":
+            if samples_per_class is not None:
+                raise ValueError("samples_per_class is not supported for coherence.")
+
+            run_seeds = [seed] if seeds is None else list(seeds)
+
+            if not run_seeds:
+                raise ValueError("At least one seed required.")
+
+            results = {
+                run_seed: self.evaluate_coherence(seed=run_seed, **kwargs) for run_seed in run_seeds
+            }
+
+            per_class = {
+                label: aggregate_metrics([results[run_seed][label] for run_seed in run_seeds]) for label in sorted(self.real)
+            }
+
+            return {
+                "seeds": run_seeds,
+                "per_seed": results,
+                "metrics": per_class
+            }
         
         if metric not in self.metrics:
             raise ValueError(f"Unknown metric: {metric}")
@@ -216,6 +255,9 @@ class GestureEvaluator:
         if experiment not in ("trtr", "trts", "tstr", "dau"):
             raise ValueError(f"Unknown experiment: {experiment}")
 
+        model_kwargs = dict(model_kwargs or {})
+        model_kwargs["class_index"] = self.class_index
+
         runner = ClassificationRunner(real=real_splits, synth=synthetic_splits, backbone=backbone, input_mode=input_mode, sample_unit=sample_unit, model_kwargs=model_kwargs)
 
         if experiment == "dau":
@@ -228,6 +270,25 @@ class GestureEvaluator:
             metrics = getattr(runner, experiment)(seed=seed)
 
         return {"experiment": experiment, "backbone": backbone, "metrics": metrics}
+
+    def evaluate_coherence(self, *, real_splits, synthetic_splits, seed=0, model_kwargs=None):
+        real_splits = DataSplits(*real_splits)
+        synthetic_splits = DataSplits(*synthetic_splits)
+        
+        results = {}
+
+        for label in sorted(self.real):
+            real_train = real_splits.train.filter_by_class(self.class_index, label)
+            real_valid = real_splits.valid.filter_by_class(self.class_index, label)
+            real_test = real_splits.test.filter_by_class(self.class_index, label)
+            synth_test = synthetic_splits.test.filter_by_class(self.class_index, label)
+
+            model = Coherence(seed=seed, **(model_kwargs or {}))
+            model.fit(real_train=real_train, real_valid=real_valid)
+
+            results[label] = model.evaluate(real_test=real_test, synth_test=synth_test)
+
+        return results
 
     @staticmethod
     def _valid_timestamps(gesture):

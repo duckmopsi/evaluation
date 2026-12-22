@@ -1,6 +1,7 @@
 import csv
 import json
 from pathlib import Path
+from distribution import KLD
 
 import numpy as np
 
@@ -25,6 +26,43 @@ class PhysEig:
     def get_data(self):
         self._require_fit()
         return self.features
+
+    @staticmethod
+    def compare(real_dataset, synth_dataset):
+        real = PhysEig(real_dataset).fit()
+        synthetic = PhysEig(synth_dataset).fit()
+
+        real_features = real.get_data()
+        synth_features = synthetic.get_data()
+
+        real_stats = real.get_statistics()
+        synth_stats = synthetic.get_statistics()
+
+        results = {}
+
+        for level in ("gesture_features", "stroke_features"):
+            results[level] = {}
+
+            for key in real_stats[level]:
+                real_values = np.asarray([row.get(key, np.nan) for row in real_features[level]], dtype=float)
+
+                synthetic_values = np.asarray([row.get(key, np.nan) for row in synth_features[level]], dtype=float)
+
+                real_values = real_values[np.isfinite(real_values)]
+                synthetic_values = synthetic_values[np.isfinite(synthetic_values)]
+
+                if not len(real_values) or not len(synthetic_values):
+                    kld = None
+                else:
+                    kld = KLD(real_values, synthetic_values).fit()
+
+                results[level][key] = {
+                    "real": real_stats[level][key],
+                    "synthetic": synth_stats[level].get(key),
+                    "kld": kld
+                }
+
+        return results
 
     def get_statistics(self):
         """Seven descriptive statistics for each finite numeric feature.
